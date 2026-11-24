@@ -33,7 +33,7 @@ const IMDAC = {
   cupon: "CLUB20IMDAC",
   whatsapp: "522382196286",          // WhatsApp soporte/descuento (se sobreescribe desde config)
   canalWA: "https://whatsapp.com/channel/0029Vb8ABt0DOQIgG2gxJc0i",
-  sitioOficial: "https://imdac.mx",
+  sitioOficial: "https://imdacmx.com",
   soporte: {
     l1:"522382196286", l1Label:"+52 1 238 219 6286",   // Línea 1
     l2:"522361112213", l2Label:"+52 1 236 111 2213"    // Línea 2
@@ -5296,6 +5296,8 @@ function bootDone(){document.getElementById('boot').classList.add('hide');}
 window.addEventListener('DOMContentLoaded',()=>{
   // tema guardado
   try{const t=localStorage.getItem('imdac-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}
+  const qp=new URLSearchParams(location.search);
+  if(qp.get('registro')==='1')switchTab('register');
   // PWA: service worker + prompt de instalación
   if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}}
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_deferredPrompt=e;updatePwaInstallUI();});
@@ -5315,7 +5317,6 @@ window.addEventListener('DOMContentLoaded',()=>{
     // "Ver panel de usuario" desde el panel admin (Configuración): llega con
     // ?vtok=<custom token>&preview=todo|miembro&volver=<url del panel admin>.
     // Con el token entra firmado como el propio admin, sin pedirle contraseña.
-    const qp=new URLSearchParams(location.search);
     const vtok=qp.get('vtok');
     if(vtok) auth.signInWithCustomToken(vtok).catch(e=>showErr(authMsg(e.code)));
     // Regreso del login con Google (redirect): crear miembro si es nuevo
