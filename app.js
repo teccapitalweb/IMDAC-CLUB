@@ -4584,7 +4584,15 @@ function doGoogle(){
       marcarOnboardingPendiente(res.user.uid);
       if(CURRENT_USER&&CURRENT_USER.uid===res.user.uid)iniciarOnboardingRegistro();
     }
-  }).catch(e=>{ if(e.code!=='auth/popup-closed-by-user')showErr(authMsg(e.code)); });
+  }).catch(e=>{
+    if(e.code==='auth/unauthorized-domain'&&location.origin==='https://imdacmx.com'){
+      const accesoGoogle=new URL('https://teccapitalweb.github.io/IMDAC-CLUB/');
+      if(document.getElementById('tab-register').classList.contains('active'))accesoGoogle.searchParams.set('registro','1');
+      location.assign(accesoGoogle.href);
+      return;
+    }
+    if(e.code!=='auth/popup-closed-by-user')showErr(authMsg(e.code));
+  });
 }
 function doReset(){
   const email=val('li-email');
@@ -5297,7 +5305,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   // tema guardado
   try{const t=localStorage.getItem('imdac-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}
   const qp=new URLSearchParams(location.search);
-  if(qp.get('registro')==='1')switchTab('register');
+  const esRegistro=location.origin==='https://imdacmx.com'&&/^\/membresia\/?$/.test(location.pathname)&&!qp.has('pago')&&qp.get('acceso')!=='1';
+  if(qp.get('registro')==='1'||esRegistro)switchTab('register');
   // PWA: service worker + prompt de instalación
   if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}}
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_deferredPrompt=e;updatePwaInstallUI();});

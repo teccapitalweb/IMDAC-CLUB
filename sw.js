@@ -1,5 +1,5 @@
-/* IMDAC · Club — Service Worker v78 */
-const CACHE='imdac-club-v78';
+/* IMDAC · Club — Service Worker v79 */
+const CACHE='imdac-club-v79';
 const ASSETS=['./','./index.html','./app.js','./cert-font.js','./manifest.json',
   './assets/logo-imdac.png','./assets/pwa-192.png','./assets/pwa-512.png','./assets/apple-touch-icon.png'];
 
