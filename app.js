@@ -4548,7 +4548,7 @@ function switchTab(t){
 }
 function showErr(m){const e=document.getElementById('auth-err');e.textContent=m;e.style.display='block';}
 function hideErr(){document.getElementById('auth-err').style.display='none';}
-const authMsg=c=>({'auth/invalid-email':'Correo inválido','auth/user-not-found':'Usuario no encontrado','auth/wrong-password':'Contraseña incorrecta','auth/email-already-in-use':'Este correo ya está registrado','auth/weak-password':'La contraseña debe tener al menos 6 caracteres','auth/invalid-credential':'Credenciales inválidas'}[c]||'Ocurrió un error. Intenta de nuevo.');
+const authMsg=c=>({'auth/invalid-email':'Correo inválido','auth/user-not-found':'Usuario no encontrado','auth/wrong-password':'Contraseña incorrecta','auth/email-already-in-use':'Este correo ya está registrado','auth/weak-password':'La contraseña debe tener al menos 6 caracteres','auth/invalid-credential':'Credenciales inválidas','auth/unauthorized-domain':'El acceso con Google no está habilitado para este dominio.'}[c]||'Ocurrió un error. Intenta de nuevo.');
 
 function doLogin(){
   hideErr();const email=val('li-email'),pass=val('li-pass');
@@ -4585,12 +4585,6 @@ function doGoogle(){
       if(CURRENT_USER&&CURRENT_USER.uid===res.user.uid)iniciarOnboardingRegistro();
     }
   }).catch(e=>{
-    if(e.code==='auth/unauthorized-domain'&&location.origin==='https://imdacmx.com'){
-      const accesoGoogle=new URL('https://teccapitalweb.github.io/IMDAC-CLUB/');
-      if(document.getElementById('tab-register').classList.contains('active'))accesoGoogle.searchParams.set('registro','1');
-      location.assign(accesoGoogle.href);
-      return;
-    }
     if(e.code!=='auth/popup-closed-by-user')showErr(authMsg(e.code));
   });
 }
