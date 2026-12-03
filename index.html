@@ -2,6 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+if (location.hostname === 'teccapitalweb.github.io') {
+  const query = new URLSearchParams(location.search);
+  const path = query.has('pago') ? '/suscripcion' : query.get('registro') === '1' ? '/auth' : '/panelvip';
+  location.replace('https://imdacmx.com' + path + location.search + location.hash);
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover, interactive-widget=resizes-content">
 <title>IMDAC · Club de Miembros</title>
 <meta name="description" content="Instituto Mexicano de Arquitectura y Construcción — Club de educación continua.">

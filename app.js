@@ -160,21 +160,49 @@ const MEMBER_ONLY_SECTIONS=new Set([]);
 /* Sin historial, el boton atras de Android sale de la app desde cualquier
    seccion: con la barra inferior eso es un callejon sin salida. El hash tambien
    hace que los accesos directos del manifest lleguen a su seccion. */
-let _desdeHash=false;
 function hashActual(){
   try{ return decodeURIComponent(String(location.hash||'').replace(/^#/,'')); }
   catch(e){ return ''; }
 }
 function seccionInicial(){
   const h=hashActual();
+  const query=new URLSearchParams(location.search);
+  if(location.origin===IMDAC.sitioOficial &&
+     (/^\/suscripcion(?:\/index\.html|\/)?$/.test(location.pathname) || query.get('destino')==='suscripcion' ||
+      (location.pathname.startsWith('/membresia') && query.has('pago')))) return 'suscripcion';
   return (h && (navItem(h)||h==='perfil')) ? h : 'inicio';
 }
-window.addEventListener('hashchange',()=>{
-  const sec=hashActual();
-  if(!sec || sec===currentSection || !(navItem(sec)||sec==='perfil')) return;
-  _desdeHash=true;
-  try{ go(sec); } finally { _desdeHash=false; }
-});
+
+function actualizarRutaClub(sec, reemplazar=false){
+  const url=new URL(location.href);
+  if(url.origin===IMDAC.sitioOficial){
+    url.pathname=sec==='suscripcion'?'/suscripcion':'/panelvip';
+    url.hash=sec==='inicio'||sec==='suscripcion'?'':sec;
+    ['destino','registro','acceso'].forEach(param=>url.searchParams.delete(param));
+  }else{
+    url.hash=sec;
+  }
+  if(url.href!==location.href) history[reemplazar?'replaceState':'pushState'](null,'',url);
+}
+
+function mostrarRutaAcceso(registro=false){
+  if(location.origin!==IMDAC.sitioOficial) return;
+  const url=new URL(location.href);
+  if(seccionInicial()==='suscripcion') url.searchParams.set('destino','suscripcion');
+  if(registro) url.searchParams.set('registro','1');
+  url.pathname='/auth';
+  if(url.href!==location.href) history.replaceState(null,'',url);
+}
+
+function restaurarSeccion(){
+  if(!CURRENT_USER || LOADING || hashActual().startsWith('prueba/')) return;
+  const sec=seccionInicial();
+  if(sec!==currentSection || document.getElementById('perfil-drawer-bg')?.classList.contains('open')){
+    go(sec,{actualizarUrl:false});
+  }
+}
+window.addEventListener('popstate',restaurarSeccion);
+window.addEventListener('hashchange',restaurarSeccion);
 
 // Seleccionar un curso de prueba se resuelve con una ruta hash real en lugar
 // de depender de un handler inline de la tarjeta. El enlace funciona como un
@@ -186,12 +214,12 @@ window.addEventListener('hashchange',()=>{
   if(!encodedId)return;
   try{
     const cursoId=decodeURIComponent(encodedId);
-    history.replaceState(null,'','#biblioteca');
+    actualizarRutaClub('biblioteca',true);
     confirmarCursoPrueba(cursoId);
   }catch(e){toast('No se pudo seleccionar este curso',{type:'err'});}
 });
 
-function go(sec){
+function go(sec,{actualizarUrl=true,reemplazar=false}={}){
   if(sec==='perfil'){
     // "Mi Perfil" ya no navega a una página completa: abre un panel sobre
     // la página actual (como el panel VIP de referencia). Si todavía no
@@ -202,7 +230,7 @@ function go(sec){
       renderSection('inicio');
     }
     abrirPerfilDrawer('resumen');
-    if(!_desdeHash && hashActual()!=='perfil'){ try{location.hash='perfil';}catch(e){} }
+    if(actualizarUrl) actualizarRutaClub('perfil',reemplazar);
     document.querySelectorAll('.sb-item').forEach(e=>e.classList.toggle('active',e.dataset.sec==='perfil'));
     document.querySelectorAll('.mob-item').forEach(e=>e.classList.toggle('active',e.dataset.sec==='perfil'));
     if(window.innerWidth<=1100) toggleSidebar(false);
@@ -214,7 +242,7 @@ function go(sec){
   }
   document.getElementById('perfil-drawer-bg')?.classList.remove('open');
   currentSection=sec;
-  if(!_desdeHash && hashActual()!==sec){ try{location.hash=sec;}catch(e){} }
+  if(actualizarUrl) actualizarRutaClub(sec,reemplazar);
   document.querySelectorAll('.sb-item').forEach(e=>e.classList.toggle('active',e.dataset.sec===sec));
   document.querySelectorAll('.mob-item').forEach(e=>e.classList.toggle('active',e.dataset.sec===sec));
   const grupoActivo=NAV.find(g=>g.collapsible&&g.items.some(it=>it.id===sec));
@@ -491,7 +519,7 @@ function courseCard(c){
   const isTrialChoice=_eligiendoCursoPrueba;
   const tag=isTrialChoice?'a':'div';
   const trialAttr=isTrialChoice
-    ?` href="#prueba/${encodeURIComponent(String(c.id))}"`
+    ?` href="${escHtml(location.pathname+location.search)}#prueba/${encodeURIComponent(String(c.id))}"`
     :` onclick='openCurso(${JSON.stringify(c.id)})'`;
   const esMiPrueba=!member&&String(DATA.cursoPrueba||'')===String(c.id||'');
   // puedeGuardarProgreso(c.id) sería lo ideal, pero courseCard se llama antes
@@ -1435,7 +1463,7 @@ function cerrarPerfilDrawer(){
   document.querySelectorAll('.sb-item,.mob-item').forEach(e=>e.classList.toggle('active',e.dataset.sec===currentSection));
   if(hashActual()==='perfil'){
     const vuelta=(currentSection&&currentSection!=='perfil')?currentSection:'inicio';
-    try{history.replaceState(null,'','#'+vuelta);}catch(e){}
+    actualizarRutaClub(vuelta,true);
   }
 }
 function renderPerfilDrawer(vista){
@@ -4333,9 +4361,9 @@ function genFolio(cursoId){
   return 'IMDAC-'+new Date().getFullYear()+'-'+h.toString(36).toUpperCase().padStart(6,'0').slice(0,6);
 }
 function buildVerifyURL(data){
-  const base=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
-  const d=btoa(unescape(encodeURIComponent(JSON.stringify(data))));
-  return base+'verify.html?d='+d;
+  const url=new URL('verify.html',document.baseURI);
+  url.searchParams.set('d',btoa(unescape(encodeURIComponent(JSON.stringify(data)))));
+  return url.href;
 }
 function qrDataURL(text,ok,fail){
   const url='https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data='+encodeURIComponent(text);
@@ -4598,7 +4626,14 @@ function doLogout(){
   window._onboardingIniciado=false;
   document.getElementById('maint-overlay')?.remove();
   if(FB_OK)auth.signOut();
-  else{CURRENT_USER=null;document.body.classList.remove('logged');document.getElementById('login').classList.remove('hidden');}
+  else mostrarLogin();
+}
+function mostrarLogin(registro=false){
+  CURRENT_USER=null;
+  document.body.classList.remove('logged');
+  document.getElementById('login').classList.remove('hidden');
+  switchTab(registro?'register':'login');
+  mostrarRutaAcceso(registro);
 }
 function demoLogin(email,name){
   CURRENT_USER={email,displayName:name||email.split('@')[0],uid:'demo',metadata:{creationTime:new Date().toISOString()}};
@@ -4867,13 +4902,13 @@ async function onLogged(){
   document.body.classList.add('logged');
   document.getElementById('login').classList.add('hidden');
   renderSidebar();refreshUserUI();updateThemeIcon();
-  LOADING=true; go('inicio');
+  LOADING=true; go('inicio',{actualizarUrl:false});
   await loadData();
   refreshUserUI();
   aplicarVistaPreview();
   if(window._mantenimiento && !window._imdacAdmin){renderMantenimiento();return;}
   const q=new URLSearchParams(location.search);
-  go(seccionInicial());
+  go(seccionInicial(),{reemplazar:true});
   if((window._esRegistroNuevo||window._registroEnProceso||onboardingPendiente(CURRENT_USER?.uid)) && !_previewModo){
     iniciarOnboardingRegistro();
   }else if(!_previewModo&&!_tieneAcceso()&&!DATA.cursoPrueba){
@@ -5299,10 +5334,9 @@ window.addEventListener('DOMContentLoaded',()=>{
   // tema guardado
   try{const t=localStorage.getItem('imdac-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}
   const qp=new URLSearchParams(location.search);
-  const esRegistro=location.origin==='https://imdacmx.com'&&/^\/membresia\/?$/.test(location.pathname)&&!qp.has('pago')&&qp.get('acceso')!=='1';
-  if(qp.get('registro')==='1'||esRegistro)switchTab('register');
+  const esRegistro=qp.get('registro')==='1'||(location.origin===IMDAC.sitioOficial&&/^\/membresia\/?$/.test(location.pathname)&&!qp.has('pago')&&qp.get('acceso')!=='1');
   // PWA: service worker + prompt de instalación
-  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}}
+  if('serviceWorker' in navigator){try{navigator.serviceWorker.register(location.origin===IMDAC.sitioOficial?'/club-sw.js':'sw.js').catch(()=>{});}catch(e){}}
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_deferredPrompt=e;updatePwaInstallUI();});
   window.addEventListener('appinstalled',()=>{_deferredPrompt=null;updatePwaInstallUI();toast('Club IMDAC quedó instalado.');});
   updatePwaInstallUI();
@@ -5331,11 +5365,11 @@ window.addEventListener('DOMContentLoaded',()=>{
     auth.onAuthStateChanged(u=>{
       bootDone();
       if(u){CURRENT_USER=u;onLogged();}
-      else{document.body.classList.remove('logged');document.getElementById('login').classList.remove('hidden');imdacTrack('Inicio de sesión');}
+      else{mostrarLogin(!CURRENT_USER&&esRegistro);imdacTrack('Inicio de sesión');}
     });
   }else{
     // Modo demo (Firebase aún sin credenciales reales)
-    bootDone();document.getElementById('login').classList.remove('hidden');
+    bootDone();mostrarLogin(esRegistro);
   }
 });
 
